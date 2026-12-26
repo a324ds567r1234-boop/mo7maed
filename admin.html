@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الرسايل</title>
+  <style>
+    :root {
+      --card: #111214;
+      --text: #f2f2f4;
+      --muted: #9aa0aa;
+      --silver: #c9ced6;
+      --border: #2a2d33;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      color: var(--text);
+      padding: 20px 16px;
+      background:
+        repeating-linear-gradient(115deg, rgba(255,255,255,0.03) 0 2px, transparent 2px 14px),
+        linear-gradient(135deg, #0a0a0b 0%, #1c1d21 50%, #0a0a0b 100%);
+    }
+    .container { max-width: 640px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+    }
+    h2 {
+      margin: 0 0 16px;
+      background: linear-gradient(90deg, #8e949e, #f5f7fa, #8e949e);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 16px;
+      font-family: inherit;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #17181c;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--silver);
+      box-shadow: 0 0 0 4px rgba(201,206,214,0.15);
+    }
+    button {
+      padding: 10px 18px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #0a0a0b;
+      background: linear-gradient(90deg, #9ca3ae, #f5f7fa 50%, #9ca3ae);
+      background-size: 200% 100%;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-position 0.4s;
+    }
+    button:hover { background-position: 100% 0; }
+    .login-btn { width: 100%; padding: 13px; font-size: 16px; }
+    .logout-btn { background: #2a2d33; color: var(--text); }
+    .logout-btn:hover { background-position: 100% 0; }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .msg {
+      background: #17181c;
+      border: 1px solid var(--border);
+      border-right: 4px solid var(--silver);
+      padding: 16px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    .meta {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .msg-text { white-space: pre-wrap; line-height: 1.7; font-size: 16px; }
+    .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+    .hidden { display: none !important; }
+    #loginStatus { color: #f87171; font-size: 14px; min-height: 20px; margin-top: 10px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="login" class="card">
+      <h2>تسجيل الدخول 🔐</h2>
+      <input id="email" type="email" placeholder="الإيميل">
+      <input id="password" type="password" placeholder="الباسوورد">
+      <button id="loginBtn" class="login-btn">دخول</button>
+      <p id="loginStatus"></p>
+    </div>
+
+    <div id="inbox" class="hidden">
+      <div class="top-bar">
+        <h2>الرسايل 📬</h2>
+        <button id="logoutBtn" class="logout-btn">خروج</button>
+      </div>
+      <div id="messages"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAK22hcxIPrgOauW0l8hJ_PIr_ilRSs9SU",
+      authDomain: "mo7am-cef90.firebaseapp.com",
+      projectId: "mo7am-cef90",
+      storageBucket: "mo7am-cef90.firebasestorage.app",
+      messagingSenderId: "780559458791",
+      appId: "1:780559458791:web:8eab052d5af35648709d42"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const login = document.getElementById("login");
+    const inbox = document.getElementById("inbox");
+    const messagesDiv = document.getElementById("messages");
+    const loginStatus = document.getElementById("loginStatus");
+    let unsubscribe = null;
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      loginStatus.textContent = "";
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("email").value,
+          document.getElementById("password").value
+        );
+      } catch (err) {
+        loginStatus.textContent = "الإيميل أو الباسوورد غلط";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        login.classList.add("hidden");
+        inbox.classList.remove("hidden");
+        const q = query(collection(db, "messages"), orderBy("createdAt", "desc"));
+        unsubscribe = onSnapshot(q, (snap) => {
+          if (snap.empty) {
+            messagesDiv.innerHTML = '<div class="empty">مفيش رسايل لحد دلوقتي 🌙</div>';
+            return;
+          }
+          messagesDiv.innerHTML = "";
+          snap.forEach((doc) => {
+            const m = doc.data();
+            const date = m.createdAt ? m.createdAt.toDate().toLocaleString("ar-EG") : "";
+            messagesDiv.insertAdjacentHTML("beforeend",
+              `<div class="msg">
+                 <div class="meta"><span>${escapeHtml(m.name || "")}</span><span>${date}</span></div>
+                 <div class="msg-text">${escapeHtml(m.text)}</div>
+               </div>`);
+          });
+        });
+      } else {
+        login.classList.remove("hidden");
+        inbox.classList.add("hidden");
+        if (unsubscribe) unsubscribe();
+      }
+    });
+  </script>
+</body>
+</html>

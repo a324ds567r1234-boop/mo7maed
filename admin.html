@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الرسايل</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 30px auto; padding: 0 16px; }
+    input { width: 100%; padding: 10px; margin-bottom: 8px; box-sizing: border-box; font-size: 16px; }
+    button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
+    .msg { background: #f4f4f4; padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+    .meta { font-size: 13px; color: #666; margin-bottom: 6px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="login">
+    <h2>تسجيل الدخول</h2>
+    <input id="email" type="email" placeholder="الإيميل">
+    <input id="password" type="password" placeholder="الباسوورد">
+    <button id="loginBtn">دخول</button>
+    <p id="loginStatus"></p>
+  </div>
+
+  <div id="inbox" class="hidden">
+    <h2>الرسايل</h2>
+    <button id="logoutBtn">خروج</button>
+    <div id="messages"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAK22hcxIPrgOauW0l8hJ_PIr_ilRSs9SU",
+      authDomain: "mo7am-cef90.firebaseapp.com",
+      projectId: "mo7am-cef90",
+      storageBucket: "mo7am-cef90.firebasestorage.app",
+      messagingSenderId: "780559458791",
+      appId: "1:780559458791:web:8eab052d5af35648709d42"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const login = document.getElementById("login");
+    const inbox = document.getElementById("inbox");
+    const messagesDiv = document.getElementById("messages");
+    let unsubscribe = null;
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("email").value,
+          document.getElementById("password").value
+        );
+      } catch (err) {
+        document.getElementById("loginStatus").textContent = "الإيميل أو الباسوورد غلط";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        login.classList.add("hidden");
+        inbox.classList.remove("hidden");
+        const q = query(collection(db, "messages"), orderBy("createdAt", "desc"));
+        unsubscribe = onSnapshot(q, (snap) => {
+          messagesDiv.innerHTML = "";
+          snap.forEach((doc) => {
+            const m = doc.data();
+            const date = m.createdAt ? m.createdAt.toDate().toLocaleString("ar-EG") : "";
+            messagesDiv.insertAdjacentHTML("beforeend",
+              `<div class="msg"><div class="meta">${escapeHtml(m.name || "")} - ${date}</div>${escapeHtml(m.text)}</div>`);
+          });
+        });
+      } else {
+        login.classList.remove("hidden");
+        inbox.classList.add("hidden");
+        if (unsubscribe) unsubscribe();
+      }
+    });
+  </script>
+</body>
+</html>
